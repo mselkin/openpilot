@@ -15,8 +15,8 @@ from openpilot.selfdrive.ui.lib.starpilot_status import get_border_color
 
 # --- Scale factor (single knob for all pixel-space dimensions) ---
 
-# SCALE = 1.5
-SCALE = 1.6
+SCALE = 1.5
+# SCALE = 1.6
 
 
 # --- Named constants ---
