@@ -32,7 +32,7 @@ VOLKSWAGEN_TAOS_DEPARTURE_MIN_GAP = 2.0
 VOLKSWAGEN_TAOS_DEPARTURE_DISTANCE_GAIN = 0.35
 VOLKSWAGEN_TAOS_DEPARTURE_SPEED_GAIN = 0.50
 
-# VOLKSWAGEN_TAOS_LOW_SPEED_STOP_ACCEL = -0.55
+VOLKSWAGEN_TAOS_LOW_SPEED_STOP_ACCEL = -0.55
 
 LongCtrlState = car.CarControl.Actuators.LongControlState
 
@@ -326,8 +326,8 @@ class LongControl:
           output_accel = min(output_accel, 0.0)
           output_accel -= starpilot_toggles.stoppingDecelRate * DT_CTRL
       else:
-        output_accel = starpilot_toggles.stopAccel
-        # output_accel = VOLKSWAGEN_TAOS_LOW_SPEED_STOP_ACCEL
+        # output_accel = starpilot_toggles.stopAccel
+        output_accel = VOLKSWAGEN_TAOS_LOW_SPEED_STOP_ACCEL
         
       if taos_force_stop:
         # Separate Taos Force Stop stopping calculation.
