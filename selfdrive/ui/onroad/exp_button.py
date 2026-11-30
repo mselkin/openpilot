@@ -223,7 +223,7 @@ class ExpButton(Widget):
       )
       rl.draw_texture_ex(texture, position, 0.0, 1.0, color)
       
-    self._draw_status_icon(center_x, center_y, exp_mode)
+    # self._draw_status_icon(center_x, center_y, exp_mode)
 
   def _draw_status_icon(self, center_x, center_y, exp_mode):
 
