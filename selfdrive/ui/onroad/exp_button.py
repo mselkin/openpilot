@@ -250,12 +250,12 @@ class ExpButton(Widget):
     icon_y = center_y
 
     # Circular background
-    rl.draw_circle(
-      int(icon_x),
-      int(icon_y),
-      radius,
-      self._black_bg
-    )
+    # rl.draw_circle(
+    #   int(icon_x),
+    #   int(icon_y),
+    #   radius,
+    #   self._black_bg
+    # )
 
     # Centre the selected PNG
     position = rl.Vector2(
