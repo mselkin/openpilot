@@ -66,11 +66,11 @@ class ExpButton(Widget):
     self._txt_wheel: rl.Texture = gui_app.texture('icons/chffr_wheel.png', icon_size, icon_size)
     self._txt_exp: rl.Texture = gui_app.texture('icons/experimental.png', icon_size, icon_size)
 
-    # self._txt_chill = gui_app.texture('/data/openpilot/starpilot/assets/other_images/chill_mode_icon.gif', icon_size, icon_size)
-    # self._txt_stop = gui_app.texture('/data/openpilot/starpilot/assets/other_images/stop_sign.png', icon_size, icon_size)
-    # self._txt_light = gui_app.texture('/data/openpilot/starpilot/assets/other_images/light_icon.gif', icon_size, icon_size)
-    # self._txt_force_stop = gui_app.texture('/data/openpilot/starpilot/assets/other_images/force_stop.png', icon_size, icon_size)
-    # self._txt_curve = gui_app.texture('/data/openpilot/starpilot/assets/other_images/curve_icon.gif', icon_size, icon_size)
+    self._txt_chill = gui_app.texture('/data/openpilot/starpilot/assets/other_images/chill_mode_icon.gif', icon_size, icon_size)
+    self._txt_stop = gui_app.texture('/data/openpilot/starpilot/assets/other_images/stop_sign.png', icon_size, icon_size)
+    self._txt_light = gui_app.texture('/data/openpilot/starpilot/assets/other_images/light_icon.gif', icon_size, icon_size)
+    self._txt_force_stop = gui_app.texture('/data/openpilot/starpilot/assets/other_images/force_stop.png', icon_size, icon_size)
+    self._txt_curve = gui_app.texture('/data/openpilot/starpilot/assets/other_images/curve_icon.gif', icon_size, icon_size)
     # self._txt_curve = gui_app.texture('/data/openpilot/starpilot/assets/other_images/turn_icon.gif', icon_size, icon_size)
 
     self._rect = rl.Rectangle(0, 0, button_size, button_size)
@@ -223,7 +223,7 @@ class ExpButton(Widget):
       )
       rl.draw_texture_ex(texture, position, 0.0, 1.0, color)
       
-    # self._draw_status_icon(center_x, center_y, exp_mode)
+    self._draw_status_icon(center_x, center_y, exp_mode)
 
   def _draw_status_icon(self, center_x, center_y, exp_mode):
 
