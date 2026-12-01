@@ -116,6 +116,7 @@ class ExpButton(Widget):
     self._txt_force_stop = gui_app.texture('/data/openpilot/starpilot/assets/other_images/force_stop.png', icon_size, icon_size)
     self._txt_curve = AnimatedTexture('/data/openpilot/starpilot/assets/other_images/curve_icon.gif', icon_size)
     # self._txt_curve = gui_app.texture('/data/openpilot/starpilot/assets/other_images/turn_icon.gif', icon_size, icon_size)
+    self._txt_lead = AnimatedTexture('/data/openpilot/starpilot/assets/other_images/lead_icon.gif', icon_size)
 
     self._rect = rl.Rectangle(0, 0, button_size, button_size)
 
@@ -279,14 +280,22 @@ class ExpButton(Widget):
 
       forcing_stop = getattr(plan, "forcingStop", False)
       red_light = getattr(plan, "redLight", False)
+      stopped_behind_lead = (
+        ui_state.sm.valid.get("carState", False)
+        and ui_state.sm.valid.get("radarState", False)
+        and ui_state.sm["carState"].standstill
+        and ui_state.sm["radarState"].leadOne.status
+      )
 
       if forcing_stop and not red_light:
         texture = self._txt_force_stop
       elif red_light and exp_mode:
         texture = self._txt_light
+      elif stopped_behind_lead:
+        texture = self._txt_lead
       elif plan.cscControllingSpeed:
         texture = self._txt_curve
-
+        
     # Position to the left of the steering wheel
     gap = 15
     radius = self._rect.width / 2
