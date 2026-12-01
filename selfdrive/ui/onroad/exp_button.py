@@ -282,9 +282,10 @@ class ExpButton(Widget):
 
       if forcing_stop and not red_light:
         texture = self._txt_force_stop
-
       elif red_light and exp_mode:
         texture = self._txt_light
+      elif plan.cscControllingSpeed:
+        texture = self._txt_curve
 
     # Position to the left of the steering wheel
     gap = 15
