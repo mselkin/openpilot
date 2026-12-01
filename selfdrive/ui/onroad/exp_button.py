@@ -1,6 +1,11 @@
 from __future__ import annotations
 
 import math
+import logging
+from bisect import bisect_right
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from PIL import Image, ImageSequence
 import time
 import pyray as rl
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -41,6 +46,45 @@ def get_wheel_tint(brake_pressed: bool, mode_tint: rl.Color | None, pedal_feedba
   return mode_tint
 
 
+class AnimatedTexture:
+  """Decode a GIF once, then select a cached texture using its frame timing."""
+  _cache = {}
+
+  def __init__(self, path: str, size: int):
+    key = (path, size)
+    if key not in self._cache:
+      self._cache[key] = self._load_frames(path, size)
+    self._frames, self._ends = self._cache[key]
+    self._started = time.monotonic()
+
+  @staticmethod
+  def _load_frames(path: str, size: int):
+    frames = []
+    ends = []
+    elapsed = 0.0
+    try:
+      # Use the existing GUI loader for identical scaling, filtering and caching.
+      # Temporary PNGs exist only during initialization, not during rendering.
+      with Image.open(path) as gif, TemporaryDirectory(prefix="starpilot-gif-") as tmp:
+        for index, frame in enumerate(ImageSequence.Iterator(gif)):
+          duration = max(0.02, (frame.info.get("duration") or 100) / 1000.0)
+          frame_path = Path(tmp) / f"frame_{index}.png"
+          frame.convert("RGBA").save(frame_path)
+          frames.append(gui_app.texture(str(frame_path), size, size))
+          elapsed += duration
+          ends.append(elapsed)
+      if frames:
+        return tuple(frames), tuple(ends)
+    except Exception:
+      logging.getLogger(__name__).exception("Unable to animate GIF %s; using static texture", path)
+    return (gui_app.texture(path, size, size),), (1.0,)
+
+  def current_texture(self) -> rl.Texture:
+    elapsed = (time.monotonic() - self._started) % self._ends[-1]
+    index = min(bisect_right(self._ends, elapsed), len(self._frames) - 1)
+    return self._frames[index]
+
+
 class ExpButton(Widget):
   # A dark outline traced around the experimental icon on a colored background, so the orange
   # atom doesn't blend into the orange circle: (offset px, alpha) per ring of silhouettes.
@@ -64,13 +108,13 @@ class ExpButton(Widget):
     self._black_bg: rl.Color = rl.Color(0, 0, 0, 166)
     self.wheel_tint: rl.Color | None = None
     self._txt_wheel: rl.Texture = gui_app.texture('icons/chffr_wheel.png', icon_size, icon_size)
-    self._txt_exp: rl.Texture = gui_app.texture('icons/experimental.png', icon_size, icon_size)
+    self._txt_exp = AnimatedTexture('/data/openpilot/starpilot/assets/other_images/experimental_mode_icon.gif', icon_size)
 
-    self._txt_chill = gui_app.texture('/data/openpilot/starpilot/assets/other_images/chill_mode_icon.gif', icon_size, icon_size)
+    self._txt_chill = AnimatedTexture('/data/openpilot/starpilot/assets/other_images/chill_mode_icon.gif', icon_size)
     self._txt_stop = gui_app.texture('/data/openpilot/starpilot/assets/other_images/stop_sign.png', icon_size, icon_size)
-    self._txt_light = gui_app.texture('/data/openpilot/starpilot/assets/other_images/light_icon.gif', icon_size, icon_size)
+    self._txt_light = AnimatedTexture('/data/openpilot/starpilot/assets/other_images/light_icon.gif', icon_size)
     self._txt_force_stop = gui_app.texture('/data/openpilot/starpilot/assets/other_images/force_stop.png', icon_size, icon_size)
-    self._txt_curve = gui_app.texture('/data/openpilot/starpilot/assets/other_images/curve_icon.gif', icon_size, icon_size)
+    self._txt_curve = AnimatedTexture('/data/openpilot/starpilot/assets/other_images/curve_icon.gif', icon_size)
     # self._txt_curve = gui_app.texture('/data/openpilot/starpilot/assets/other_images/turn_icon.gif', icon_size, icon_size)
 
     self._rect = rl.Rectangle(0, 0, button_size, button_size)
@@ -257,13 +301,17 @@ class ExpButton(Widget):
     #   self._black_bg
     # )
 
-    # Centre the selected PNG
+    # Resolve animated GIFs to their current frame; PNGs remain unchanged.
+    if isinstance(texture, AnimatedTexture):
+      texture = texture.current_texture()
+
+    # Centre the selected texture
     position = rl.Vector2(
       icon_x - texture.width / 2,
       icon_y - texture.height / 2
     )
 
-    # Preserve original PNG colours
+    # Preserve original icon colours
     rl.draw_texture_ex(
       texture, position, 0.0, 1.0, rl.WHITE
     )
