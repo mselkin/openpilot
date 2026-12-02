@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import math
 import logging
-# from bisect import bisect_right
-# from pathlib import Path
-# from tempfile import TemporaryDirectory
-from PIL import Image
+from bisect import bisect_right
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from PIL import Image, ImageSequence
 import time
 import pyray as rl
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -46,116 +46,120 @@ def get_wheel_tint(brake_pressed: bool, mode_tint: rl.Color | None, pedal_feedba
   return mode_tint
 
 class AnimatedTexture:
-  """Lazy GIF playback using a single reusable GPU texture."""
+  """Gradually preload GIF frames into GPU textures."""
 
-  from concurrent.futures import ThreadPoolExecutor
-  _executor = ThreadPoolExecutor(
-    max_workers=1,
-    thread_name_prefix="gif-decode"
-  )
+  MAX_CACHE_BYTES = 16 * 1024 * 1024
+  LOAD_INTERVAL = 0.05
+
+  _cache = {}
 
   def __init__(self, path: str, size: int):
     self._path = path
     self._size = int(size)
-    self._gif = None
-    self._texture = None
-    self._future = None
-    self._next_at = 0.0
-    self._failed = False
+    self._key = (path, size)
+    self._started = time.monotonic()
 
-  def _decode_next(self):
-    # Decode on the worker thread.
-    if self._gif is None:
-      self._gif = Image.open(self._path)
-    else:
-      try:
-        self._gif.seek(self._gif.tell() + 1)
-      except EOFError:
-        self._gif.seek(0)
+    if self._key not in self._cache:
+      self._cache[self._key] = {
+        "frames": [],
+        "ends": [],
+        "elapsed": 0.0,
+        "gif": None,
+        "iterator": None,
+        "complete": False,
+        "next_load": 0.0,
+      }
 
-    duration = max(
-      0.02,
-      (self._gif.info.get("duration") or 100) / 1000.0
-    )
+    self._state = self._cache[self._key]
 
-    frame = self._gif.convert("RGBA")
-    frame.thumbnail(
-      (self._size, self._size),
-      Image.Resampling.LANCZOS
-    )
+  def _finish_loading(self):
+    state = self._state
 
-    canvas = Image.new(
-      "RGBA", (self._size, self._size)
-    )
+    if state["gif"] is not None:
+      state["gif"].close()
 
-    canvas.paste(
-      frame,
-      ((self._size - frame.width) // 2,
-       (self._size - frame.height) // 2)
-    )
+    state["gif"] = None
+    state["iterator"] = None
+    state["complete"] = True
+    self._started = time.monotonic()
 
-    return canvas.tobytes(), duration
+  def _load_next_frame(self):
+    state = self._state
 
-  def current_texture(self) -> rl.Texture:
-    # Create one GPU texture when first displayed.
-    if self._texture is None:
-      image = rl.gen_image_color(
-        self._size, self._size, rl.BLANK
-      )
+    if state["complete"]:
+      return
 
-      try:
-        self._texture = rl.load_texture_from_image(image)
-      finally:
-        rl.unload_image(image)
-
-      rl.set_texture_filter(
-        self._texture,
-        rl.TextureFilter.TEXTURE_FILTER_BILINEAR
-      )
-
-      rl.set_texture_wrap(
-        self._texture,
-        rl.TextureWrap.TEXTURE_WRAP_CLAMP
-      )
-
-    now = time.monotonic()
-
-    if not self._failed:
-      try:
-        if (
-          self._future is not None
-          and self._future.done()
-          and now >= self._next_at
-        ):
-          pixels, duration = self._future.result()
-          self._future = None
-
-          rl.update_texture(
-            self._texture,
-            rl.ffi.cast("void *", rl.ffi.from_buffer(pixels))
-          )
-
-          self._next_at = now + duration
-
-        # Decode only one upcoming frame.
-        if self._future is None:
-          self._future = self._executor.submit(
-            self._decode_next
-          )
-
-      except Exception:
-        self._failed = True
-        self._future = None
-
-        if self._gif is not None:
-          self._gif.close()
-          self._gif = None
-
-        logging.getLogger(__name__).exception(
-          "GIF playback failed: %s", self._path
+    try:
+      if state["gif"] is None:
+        state["gif"] = Image.open(self._path)
+        state["iterator"] = iter(
+          ImageSequence.Iterator(state["gif"])
         )
 
-    return self._texture
+      frame_bytes = self._size * self._size * 4
+
+      if (len(state["frames"]) + 1) * frame_bytes > self.MAX_CACHE_BYTES:
+        self._finish_loading()
+        return
+
+      frame = next(state["iterator"])
+
+      duration = max(
+        0.02,
+        (frame.info.get("duration") or 100) / 1000.0
+      )
+
+      with TemporaryDirectory(prefix="starpilot-gif-") as tmp:
+        frame_path = Path(tmp) / "frame.png"
+
+        frame.convert("RGBA").save(frame_path)
+
+        texture = gui_app.texture(
+          str(frame_path),
+          self._size,
+          self._size
+        )
+
+      state["frames"].append(texture)
+      state["elapsed"] += duration
+      state["ends"].append(state["elapsed"])
+
+    except StopIteration:
+      self._finish_loading()
+
+    except Exception:
+      logging.getLogger(__name__).exception(
+        "Unable to load GIF frame: %s", self._path
+      )
+      self._finish_loading()
+
+  def current_texture(self) -> rl.Texture:
+    state = self._state
+    now = time.monotonic()
+
+    if not state["complete"]:
+      if now >= state["next_load"]:
+        self._load_next_frame()
+        state["next_load"] = now + self.LOAD_INTERVAL
+
+    if not state["frames"]:
+      return gui_app.texture(
+        self._path,
+        self._size,
+        self._size
+      )
+
+    elapsed = (
+      now - self._started
+    ) % state["ends"][-1]
+
+    index = min(
+      bisect_right(state["ends"], elapsed),
+      len(state["frames"]) - 1
+    )
+
+    return state["frames"][index]
+
 
 
 
