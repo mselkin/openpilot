@@ -132,7 +132,7 @@ class AnimatedTexture:
 
           rl.update_texture(
             self._texture,
-            rl.ffi.from_buffer(pixels)
+            rl.ffi.cast("void *", rl.ffi.from_buffer(pixels))
           )
 
           self._next_at = now + duration
