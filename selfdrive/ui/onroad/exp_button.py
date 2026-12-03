@@ -305,7 +305,8 @@ class ExpButton(Widget):
     if wheel_tint is not None:
       tint = rl.Color(wheel_tint.r, wheel_tint.g, wheel_tint.b, self._white_color.a)
 
-    rl.draw_circle(center_x, center_y, self._rect.width / 2, self._bg_color)
+    # rl.draw_circle(center_x, center_y, self._rect.width / 2, self._bg_color)
+    rl.draw_circle(center_x, center_y, self._rect.width * 0.4, self._bg_color)
     # if tint is not None:
       # if exp_mode:
     #  if texture != self._txt_wheel:
