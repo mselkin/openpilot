@@ -200,7 +200,8 @@ class ExpButton(Widget):
 
     self._steer_angle_filter = FirstOrderFilter(0.0, 0.1, 1 / gui_app.target_fps)
     self._bg_colors = {
-      "disengaged": rl.Color(0, 0, 0, 166),
+      # "disengaged": rl.Color(0, 0, 0, 166),
+      "disengaged": rl.Color(0, 255, 255, 166),
       "switchback": rl.Color(0x8b, 0x6c, 0xc5, 255),
       "aol": rl.Color(0x0a, 0xba, 0xb5, 255),
       "cem_disabled": rl.Color(0xff, 0xff, 0x00, 255),
