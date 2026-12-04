@@ -207,7 +207,7 @@ class ExpButton(Widget):
       "switchback": rl.Color(0x8b, 0x6c, 0xc5, 166),
       # "aol": rl.Color(0x0a, 0xba, 0xb5, 255),
       # "aol": rl.Color(0x0a, 0xba, 0xb5, 166),
-      "aol": rl.Color(0, 102, 255, 166)
+      "aol": rl.Color(0, 102, 255, 166),
       # "cem_disabled": rl.Color(0xff, 0xff, 0x00, 255),
       "cem_disabled": rl.Color(0xff, 0xff, 0x00, 166),
       # "experimental": rl.Color(0xda, 0x6f, 0x25, 255),
